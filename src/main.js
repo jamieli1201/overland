@@ -10,7 +10,9 @@ import { lineLength, clamp } from './geo.js';
 
 const $ = (id) => document.getElementById(id);
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('overland.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('overland.' + k, JSON.stringify(v)); } catch {} } };
-const set = Object.assign({ seconds: 12, camera: 'follow', distance: 0, color: 'blue', names: true, size: 2160, fps: 30, marker: 'flat', markerSize: 'small' }, store.get('settings', {}));
+const kept = store.get('settings', {});
+if (!kept.trail) delete kept.marker; // the light trail became the default, so start everyone on it once
+const set = Object.assign({ seconds: 12, camera: 'follow', distance: 0, color: 'blue', names: true, size: 2160, fps: 30, marker: 'trail', markerSize: 'small' }, kept, { trail: true });
 const trip = new Trip();
 const map = new PlanMap($('map'), trip);
 let mode = 'plan';

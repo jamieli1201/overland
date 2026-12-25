@@ -70,6 +70,13 @@ function glow(w, h, y, z, paint) {
   return m;
 }
 
+// A ball pressed flat: r wide, `flat` of that tall. It has its own material, so it stays bright on top and shades softly underneath.
+function pebble(r, flat) {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(r, 64, 40), new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.38, metalness: 0, clearcoat: 0.5, clearcoatRoughness: 0.25, emissive: 0xffffff, emissiveIntensity: 0.06 }));
+  m.scale.z = flat; m.position.z = r * flat * 0.4;
+  return m;
+}
+
 /* ---- the twenty markers ---- */
 // w white, a the line colour, k near-black. `cast` is the outline that throws the shadow.
 const ARROW = soft(dart(1.1, 0.78, -0.82, -0.42), [0.2, 0.2, 0.16, 0.2]);
@@ -93,7 +100,7 @@ export const MARKERS = [
   ['puck', 'White puck', { cast: circle(0.78), make: ({ w, a }) => [plate(w, circle(0.8), { depth: 0.12, bevel: 0.045 }), plate(a, soft(dart(0.52, 0.38, -0.42, -0.2), [0.1, 0.1, 0.08, 0.1]), { z: 0.09, depth: 0.05, bevel: 0.015 })] }],
   ['badge', 'Color puck', { cast: circle(0.78), make: ({ w, a }) => [plate(w, circle(0.8), { depth: 0.09 }), plate(a, circle(0.68), { z: 0.05, depth: 0.07, bevel: 0.025 }), plate(w, soft(dart(0.46, 0.34, -0.37, -0.18), [0.09, 0.09, 0.07, 0.09]), { z: 0.1, depth: 0.05, bevel: 0.015 })] }],
   ['pearl', 'Pearl', { cast: circle(0.42), make: ({ w }) => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.46, 48, 32), w); m.position.z = 0.4; return [m]; } }],
-  ['trail', 'Light trail', { trail: true, cast: null, make: ({ w }) => [glow(1.9, 1.9, 0, 0.02, (g, S) => { const f = g.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2); f.addColorStop(0, 'rgba(255,255,255,.9)'); f.addColorStop(0.3, 'rgba(255,255,255,.42)'); f.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = f; g.fillRect(0, 0, S, S); }), plate(w, circle(0.24), { depth: 0.06, bevel: 0.025 })] }],
+  ['trail', 'Light trail', { trail: true, cast: circle(0.2), shade: 0.45, make: ({ w }) => [glow(1.9, 1.9, 0, 0.02, (g, S) => { const f = g.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2); f.addColorStop(0, 'rgba(255,255,255,.9)'); f.addColorStop(0.3, 'rgba(255,255,255,.42)'); f.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = f; g.fillRect(0, 0, S, S); }), pebble(0.24, 0.5)] }],
 ].map(([id, name, o]) => ({ id, name, ...o }));
 export const SIZES = { small: 0.032, medium: 0.043, large: 0.056 };
 
@@ -167,7 +174,7 @@ export function thumb(canvas, marker, color) {
   studio ||= new Arrow();
   const p = 0.62, d = 40000;
   view ||= lookAt([0, 40 - (d * Math.cos(p)) / 111000, d * Math.sin(p)], [0, 40, 0], 35, 1.5);
-  const H = canvas.height * 1.0, W = H * 1.5, b = studio.draw(view, { lng: 0, lat: 40, pos: ecef(0, 40, 0) }, W, H, { marker, heading: 24, color, size: 0.31 }), g = canvas.getContext('2d');
+  const H = canvas.height * 1.0, W = H * 1.5, b = studio.draw(view, { lng: 0, lat: 40, pos: ecef(0, 40, 0) }, W, H, { marker, heading: 24, color, size: marker === 'trail' ? 0.62 : 0.31 }), g = canvas.getContext('2d');
   g.clearRect(0, 0, canvas.width, canvas.height);
   g.drawImage(studio.canvas, b.x + (canvas.width - W) / 2, b.y + H * 0.03);
 }
