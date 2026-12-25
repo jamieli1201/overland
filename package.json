@@ -1,6 +1,6 @@
 {
   "name": "overland",
-  "version": "1.0.0",
+  "version": "1.4.0",
   "description": "Turn a road trip into a 3D map flight for your travel video.",
   "scripts": {
     "build": "node build.mjs"

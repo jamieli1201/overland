@@ -64,7 +64,7 @@ input[type=range]::-moz-range-track{height:4px;border-radius:2px;background:#3a4
 #bar{display:flex;align-items:center;gap:10px;width:100%;max-width:900px}#bar input{flex:1}#bar output{color:var(--dim);font-variant-numeric:tabular-nums;font-size:14px;min-width:92px;text-align:right}
 #play svg{fill:currentColor;stroke:none}
 #loading{position:absolute;top:32px;right:32px;padding:7px 13px;border-radius:9px;background:rgba(23,25,29,.86);font-size:14px}
-#toast{position:absolute;left:calc(50% + 178px);bottom:28px;transform:translate(-50%,16px);max-width:440px;padding:11px 16px;border-radius:11px;background:#23272e;box-shadow:0 10px 30px rgba(0,0,0,.35);opacity:0;pointer-events:none;transition:.2s}#toast.on{opacity:1;transform:translate(-50%,0)}
+#toast{position:fixed;z-index:9;left:calc(50% + 178px);bottom:28px;transform:translate(-50%,16px);max-width:440px;padding:11px 16px;border-radius:11px;background:#23272e;box-shadow:0 10px 30px rgba(0,0,0,.35);opacity:0;pointer-events:none;transition:.2s}#toast.on{opacity:1;transform:translate(-50%,0)}
 dialog{width:min(520px,calc(100vw - 32px));padding:22px;border:0;border-radius:18px;background:var(--card);color:var(--ink);box-shadow:0 30px 90px rgba(0,0,0,.6)}dialog::backdrop{background:rgba(8,9,11,.62)}
 dialog form{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
 .pair{display:grid;gap:2px;margin-bottom:14px}.pair .row{grid-template-columns:auto 1fr}.pair .seg{grid-column:2}

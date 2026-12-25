@@ -6,10 +6,10 @@ So this does it for you. You put in the stops, it finds the road, and it plans t
 
 ## How to use it
 
-Download `dist/index.html` and open it in Chrome. There's nothing to install and no account.
+Open [`dist/index.html`](dist/index.html), press the download button on the right, then open that file in Chrome. It works on Mac and Windows. There's nothing to install and no account.
 
 1. **Put in the route.** Type the stops, click them on the map, or hold and drag to draw the route. You don't have to draw carefully. It reads the real road outlines around your drawing and finds the drive that fits the whole shape. If a line isn't on the road yet, press **Snap to roads**. You can also grab the line and pull it if you took a different road.
-2. **Press Preview.** Pick the length, the camera, the line color and the marker. There are twenty markers, from a plain arrow to a light trail.
+2. **Press Preview.** Pick the length, the camera, the line color and the marker. The marker is a light trail, and there are nineteen others if you'd rather have an arrow or a dot.
 3. **Press Export.** You get two choices.
 
 | | Google Earth look | Finished video |
@@ -19,7 +19,7 @@ Download `dist/index.html` and open it in Chrome. There's nothing to install and
 | Extra steps | Render the project in Earth Studio, then drop Google's video back in | None |
 | Size | Up to 4K, 24, 30 or 60 fps | Up to 4K, 24, 30 or 60 fps |
 
-Google's video only shows the map. When you drop it back in, Overland adds the route, the names and the arrow. If you'd rather layer it yourself, you can also export those as a transparent ProRes 4444 clip, which DaVinci Resolve, Premiere and Final Cut all read.
+Google's video only shows the map. When you drop it back in, Overland adds the route, the names and the marker. If you'd rather layer it yourself, you can also export those as a transparent ProRes 4444 clip, which DaVinci Resolve, Premiere and Final Cut all read.
 
 ## Good to know
 
@@ -43,6 +43,6 @@ That writes one file, `dist/index.html`.
 
 Satellite: [Sentinel-2 cloudless](https://cloudless.eox.at) by EOX (contains modified Copernicus Sentinel data 2024). Terrain: [Mapterhorn](https://mapterhorn.com), from Copernicus DEM. Roads: [OSRM](https://project-osrm.org). Search: [Photon](https://photon.komoot.io). Drawing map: [OpenFreeMap](https://openfreemap.org). Map data © OpenStreetMap contributors.
 
-Libraries: three.js, MapLibre GL JS, Mediabunny. Font: Inter.
+Libraries: [three.js](https://github.com/mrdoob/three.js), [MapLibre GL JS](https://github.com/maplibre/maplibre-gl-js), [Mediabunny](https://github.com/Vanilagy/mediabunny), [vector-tile](https://github.com/mapbox/vector-tile-js) and [pbf](https://github.com/mapbox/pbf). Font: [Inter](https://rsms.me/inter/). Their licenses are at the bottom of `dist/index.html`.
 
-MIT license.
+My code is under the MIT license.

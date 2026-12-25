@@ -1,4 +1,4 @@
-// The transparent layer: route line, place names and the arrow. The same drawing goes on every export.
+// The transparent layer: route line, place names and the marker. The same drawing goes on every export.
 import { project, ecef, clamp, lerp, smooth, R } from './geo.js';
 import { Arrow, MARKERS, SIZES } from './arrow.js';
 

@@ -20,7 +20,7 @@ window.overland = { trip, map, set };
 
 /* ---------- messages ---------- */
 let toastTimer;
-function toast(text) { $('toast').textContent = text; $('toast').classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').classList.remove('on'), 4200); }
+function toast(text) { ($('export').open ? $('export') : document.body).append($('toast')); $('toast').textContent = text; $('toast').classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').classList.remove('on'), 4200); }
 trip.addEventListener('note', (e) => toast(e.detail));
 
 /* ---------- stops ---------- */
@@ -40,8 +40,9 @@ function stopRow(p, i, last) {
     el.append(x);
     el.draggable = true; el.dataset.i = i;
     el.ondragstart = (e) => { if (document.activeElement === input) return e.preventDefault(); e.dataTransfer.setData('text/x-stop', i); };
-    el.ondragover = (e) => { e.preventDefault(); el.classList.add('over'); }; el.ondragleave = () => el.classList.remove('over');
-    el.ondrop = (e) => { e.preventDefault(); const from = +e.dataTransfer.getData('text/x-stop'); trip.reorder(from, i); };
+    const ours = (e) => e.dataTransfer.types.includes('text/x-stop'); // not a video being dropped on the page
+    el.ondragover = (e) => { if (ours(e)) { e.preventDefault(); el.classList.add('over'); } }; el.ondragleave = () => el.classList.remove('over');
+    el.ondrop = (e) => { if (!ours(e)) return; e.preventDefault(); el.classList.remove('over'); const from = +e.dataTransfer.getData('text/x-stop'); trip.reorder(from, i); };
   }
   let timer, ctl;
   const pick = (r) => {
@@ -86,7 +87,7 @@ function drawStops() {
   const box = $('stops'), rows = [], pts = trip.points;
   let hidden = 0;
   const flush = () => { if (hidden) { const d = document.createElement('div'); d.className = 'via'; d.textContent = hidden === 1 ? '1 point in between' : hidden + ' points in between'; rows.push(d); hidden = 0; } };
-  pts.forEach((p, i) => { const end = i === 0 || i === pts.length - 1; if (!end && !p.show && !p.name) return hidden++; if (!end && !p.show) return hidden++; flush(); rows.push(stopRow(p, i, i === pts.length - 1)); });
+  pts.forEach((p, i) => { const end = i === 0 || i === pts.length - 1; if (!end && !p.show) return hidden++; flush(); rows.push(stopRow(p, i, i === pts.length - 1)); });
   if (mode === 'plan') rows.push(stopRow(null, pts.length));
   const keep = active?.id;
   box.replaceChildren(...rows);
@@ -163,7 +164,7 @@ const player = {
     $('go').textContent = 'Export'; $('go').disabled = true; drawStops(); hint();
     await document.fonts.load('600 20px Inter').catch(() => {});
     try { this.world ||= new World(); } catch { toast('This browser can’t draw 3D. Try Chrome.'); return this.close(); }
-    this.f = 0; this.fit(); await this.build(true);
+    this.fl = null; this.f = 0; this.fit(); await this.build(true);
   },
   close() {
     mode = 'plan'; document.body.dataset.mode = mode; this.playing = false; this.job++;
@@ -171,18 +172,18 @@ const player = {
     $('go').textContent = 'Preview'; $('go').disabled = !trip.ready; $('loading').hidden = true; drawStops(); hint();
   },
   async build(play) {
-    const job = ++this.job, at = this.fl ? this.f / this.fl.frames : 0;
+    const job = ++this.job, opts = this.opts(), at = this.fl ? this.f / this.fl.frames : 0;
     this.say('Planning the flight…');
     let fl;
-    try { fl = await plan(trip, this.opts()); } catch (e) { if (job !== this.job) return; console.error(e); this.say(''); toast(/same place/.test(e.message) ? e.message : 'The terrain didn’t load. Check your connection and try again.'); if (!this.fl) this.close(); return; }
+    try { fl = await plan(trip, opts); } catch (e) { if (job !== this.job) return; console.error(e); this.say(''); toast(/same place/.test(e.message) ? e.message : 'The terrain didn’t load. Check your connection and try again.'); if (!this.fl) this.close(); return; }
     if (job !== this.job) return;
-    this.fl = fl; this.f = Math.round(at * fl.frames);
+    this.fl = fl; this.made = JSON.stringify(opts); this.f = Math.round(at * fl.frames);
     $('seek').max = fl.frames; $('go').disabled = false;
     this.say('Loading the map…');
     for (const k of [0, 0.25, 0.5, 0.75, 1]) this.world.warm(fl.camera(Math.round(k * fl.frames))).catch(() => {});
     if (play) {
       await Promise.race([this.world.warm(fl.camera(this.f)).then(() => this.world.settle(fl.camera(this.f), 0.6)), new Promise((r) => setTimeout(r, 9000))]);
-      if (job !== this.job) return;
+      if (job !== this.job || $('export').open) return;
       this.play();
     } else this.draw();
   },
@@ -240,7 +241,7 @@ addEventListener('resize', () => { if (mode === 'view') player.fit(); closeMenu(
 /* ---------- export ---------- */
 const views = ['choose', 'working', 'done'], show = (v) => views.forEach((k) => ($(k).hidden = k !== v));
 let ctl = null;
-function openExport() { player.playing = false; player.icon(); show('choose'); $('export').showModal(); }
+function openExport() { player.playing = false; player.icon(); if (!ctl) show('choose'); $('export').showModal(); }
 $('size').onclick = (e) => { const v = e.target.closest('button')?.dataset.v; if (v) { set.size = +v; showSettings(); } };
 $('fps').onclick = (e) => { const v = e.target.closest('button')?.dataset.v; if (v) { set.fps = +v; showSettings(); } };
 $('cancel').onclick = () => ctl?.abort();
@@ -250,14 +251,15 @@ $('export').addEventListener('close', () => { player.draw(); });
 const title = () => { const n = trip.points.filter((p) => p.show && p.name).map((p) => p.name); const s = n.length > 1 ? `${n[0]} to ${n.at(-1)}` : n[0] || 'Route'; return s.replace(/[^\p{L}\p{N} ._-]+/gu, '').trim() || 'Route'; };
 
 // What the last Google export looked like, so its footage can be finished later, even after the route has changed.
-const google = () => store.get('google', null);
+let sent = store.get('google', null); // kept here too, in case the browser won't store it
+const google = () => sent;
 let last = null; // Google's video, kept so you can try another marker without finding it again
 $('again').onclick = () => last && run('merge', last);
-const remember = (name) => store.set('google', { name, trip: trip.toJSON(), opts: player.opts() });
+const remember = (name) => { sent = JSON.parse(JSON.stringify({ name, trip, opts: player.opts() })); store.set('google', sent); };
 
 async function run(kind, dropped) {
   ctl = new AbortController(); const { signal } = ctl, height = set.size, width = (height * 16) / 9, t0 = performance.now();
-  const doing = { clip: 'Drawing the route and arrow', video: 'Making the video', merge: 'Adding the route and arrow' }[kind];
+  const doing = { clip: 'Drawing the route and marker', video: 'Making the video', merge: 'Adding the route and marker' }[kind];
   if (!$('export').open) $('export').showModal();
   show('working'); player.playing = false; player.icon(); player.exporting = true; $('workBar').value = 0; $('workText').textContent = kind === 'merge' ? 'Opening Google’s video…' : 'Planning the flight…';
   const onProgress = (p) => {
@@ -270,7 +272,7 @@ async function run(kind, dropped) {
     if (kind === 'merge') {
       const footage = await openFootage(dropped), g = google();
       if (!g && !trip.ready) throw new Error('Open the route you exported first, then drop the video again.');
-      const from = new Trip(); from.load(g ? g.trip : trip.toJSON());
+      const from = new Trip(); from.load(structuredClone(g ? g.trip : trip.toJSON()));
       const opts = g ? g.opts : { ...player.opts(), fps: footage.fps || set.fps, seconds: footage.seconds ? Math.round(footage.seconds) : set.seconds };
       const got = footage.seconds ?? footage.count / opts.fps;
       if (Math.abs(got - opts.seconds) > 0.6) throw new Error(`That video is ${got.toFixed(1)} s, but the route you exported is ${opts.seconds} s.`);
@@ -279,8 +281,9 @@ async function run(kind, dropped) {
       files = [[await merge(await plan(from, opts), look(), footage, { signal, onProgress }), `${name} (Google Earth).mp4`]];
       last = dropped; $('again').hidden = false;
     } else {
-      const fl = player.fl?.fps === set.fps && player.fl.seconds === set.seconds ? player.fl : await plan(trip, player.opts());
-      player.fl = fl; $('seek').max = fl.frames; player.f = Math.min(player.f, fl.frames);
+      // The preview's flight is reused only if nothing changed since it was planned.
+      const opts = player.opts(), made = JSON.stringify(opts), fl = player.fl && player.made === made ? player.fl : await plan(trip, opts);
+      player.fl = fl; player.made = made; $('seek').max = fl.frames; player.f = Math.min(player.f, fl.frames);
       if (kind === 'earth') { files = [[espFile(fl, name, width, height), `${name}.esp`]]; remember(name); showWaiting(); }
       else if (kind === 'clip') files = [[await overlayMov(fl, look(), { width, height, signal, onProgress }), `${name} overlay.mov`]];
       else files = [[await video(fl, look(), player.world, { width, height, signal, onProgress }), `${name}.mp4`]];
@@ -301,7 +304,7 @@ function finish(kind, files, w, h) {
     p(`<p>The project file is in your downloads.</p><ol>
     <li>Open <a href="https://earth.google.com/studio/" target="_blank" rel="noopener">Google Earth Studio</a> in Chrome and drag the <b>.esp</b> file in. The first time, Google asks you to request access.</li>
     <li>Press <b>Render</b>, choose <b>Video (.mp4)</b> and keep the size at ${w} × ${h}. Google’s video shows only the map.</li>
-    <li>Drop that video here. Overland adds the route, names and arrow.</li></ol>
+    <li>Drop that video here. Overland adds the route, names and marker.</li></ol>
     <label class="drop"><input type="file" accept="video/*,image/jpeg,image/png" multiple><b>Drop Google’s video here</b><span>Or click to choose it. You can close this and come back later.</span></label>`);
   } else if (kind === 'merge') p('<p>Your video is in your downloads, with the route and marker on it.</p><p>Want a different marker or color? Close this, change it on the left, then press <b>Use the last video again</b>.</p><p><small>Leave Google’s credit in the corner. Google asks for it in published videos.</small></p>');
   else if (kind === 'clip') p('<p>The transparent clip is in your downloads.</p><p><small>Put it on the track above Google’s video, starting on the same frame.</small></p>');
@@ -310,7 +313,7 @@ function finish(kind, files, w, h) {
   const button = (text, fn) => { const x = document.createElement('button'); x.type = 'button'; x.textContent = text; x.onclick = fn; box.append(x); };
   for (const [b, n] of files) button(`Save ${n.split('.').at(-1)} again (${b.size > 1e6 ? Math.round(b.size / 1e6) + ' MB' : Math.ceil(b.size / 1e3) + ' KB'})`, () => save(b, n));
   if (kind === 'earth') button('Make a transparent clip instead', () => run('clip'));
-  d.append(box); show('done');
+  d.append(box); show('done'); if (!$('export').open) $('export').showModal();
   window.overland.files = files;
   files.forEach(([b, n]) => save(b, n));
 }

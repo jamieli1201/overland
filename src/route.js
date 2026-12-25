@@ -4,11 +4,13 @@ import { drive, nameOf } from './services.js';
 import { snap } from './snap.js';
 
 let uid = 1;
+const wrap = (lng) => lng - 360 * Math.round(lng / 360); // the map repeats sideways; the Earth doesn't
 export class Trip extends EventTarget {
   points = []; legs = []; roads = true; undoStack = [];
   changed() { this.dispatchEvent(new Event('change')); }
   say(text) { this.dispatchEvent(new CustomEvent('note', { detail: text })); }
-  toJSON() { return { v: 2, roads: this.roads, points: this.points, legs: this.legs.map(({ busy, job, ...l }) => l) }; }
+  // A stretch that's still being worked out is saved without its line, so it gets worked out again when loaded.
+  toJSON() { return { v: 2, roads: this.roads, points: this.points, legs: this.legs.map(({ busy, job, line, ...l }) => (busy ? l : { ...l, line })) }; }
   load(j) {
     this.points = j.points || []; this.legs = j.legs || []; this.roads = j.roads !== false;
     for (const p of this.points) uid = Math.max(uid, p.id + 1);
@@ -27,7 +29,7 @@ export class Trip extends EventTarget {
     this.mark();
     const last = this.points.at(-1);
     if (last && !last.typed && this.points.length > 1) last.show = false;
-    const p = this.point(lng, lat, o);
+    const p = this.point(wrap(lng), lat, o);
     this.points.push(p);
     if (last) { this.legs.push({ kind: this.roads ? 'road' : 'line' }); this.solve(this.legs.length - 1); }
     if (!p.name) this.autoname(p);
@@ -36,6 +38,7 @@ export class Trip extends EventTarget {
   }
   insert(i, lng, lat, o = {}) {
     this.mark();
+    lng = wrap(lng);
     const p = this.point(lng, lat, { show: false, ...o }), old = this.legs[i - 1], kind = old?.kind === 'road' || this.roads ? 'road' : 'line';
     let two = [{ kind }, { kind }];
     if (old?.sketch && old.line?.length > 8) {
@@ -51,18 +54,19 @@ export class Trip extends EventTarget {
     return p;
   }
   move(p, lng, lat, done = true) {
+    lng = wrap(lng);
     p.lng = lng; p.lat = lat; delete p.raw;
     const i = this.points.indexOf(p);
     for (const k of [i - 1, i]) {
       const l = this.legs[k];
       if (!l) continue;
+      l.kind = this.roads ? 'road' : 'line'; // a stretch that found no road gets another chance
       if (l.sketch) {
         // A nudge keeps the drawn shape. A big move starts that stretch over.
         const end = k === i ? l.sketch[0] : l.sketch.at(-1);
-        l.kind = this.roads ? 'road' : 'line';
         if (dist(end, [lng, lat]) > lineLength(l.sketch) * 0.3) { delete l.sketch; delete l.fit; }
       }
-      if (done) this.solve(k); else if (!l.sketch) l.line = [[this.points[k].lng, this.points[k].lat], [this.points[k + 1].lng, this.points[k + 1].lat]];
+      if (done) this.solve(k); else if (!l.sketch) { l.job = null; l.busy = false; l.line = [[this.points[k].lng, this.points[k].lat], [this.points[k + 1].lng, this.points[k + 1].lat]]; }
     }
     this.changed();
   }
@@ -71,7 +75,7 @@ export class Trip extends EventTarget {
     if (i < 0) return;
     this.mark();
     this.points.splice(i, 1);
-    if (i === 0) this.legs.shift();
+    if (i === 0) { this.legs.shift(); if (this.points.length) this.points[0].show = true; }
     else if (i === this.points.length) { this.legs.pop(); const l = this.points.at(-1); if (l) l.show = true; }
     else { this.legs.splice(i - 1, 2, { kind: this.roads ? 'road' : 'line' }); this.solve(i - 1); }
     this.changed();
@@ -89,6 +93,8 @@ export class Trip extends EventTarget {
   draw(stroke, near, mpp) {
     if (stroke.length < 3 || lineLength(stroke) < 30) return;
     this.mark();
+    const turns = stroke[0][0] - wrap(stroke[0][0]);
+    if (turns) stroke = stroke.map(([x, y]) => [x - turns, y]);
     const a = stroke[0], b = stroke.at(-1), last = this.points.at(-1);
     if (last && !near) { if (this.points.length > 1 && !last.typed) last.show = false; this.points.push(this.point(a[0], a[1], { show: false })); this.legs.push({ kind: this.roads ? 'road' : 'line' }); this.solve(this.legs.length - 1); }
     if (!last) { const p = this.point(a[0], a[1]); this.points.push(p); this.autoname(p); }

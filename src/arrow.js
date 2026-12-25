@@ -1,4 +1,4 @@
-// The 3D navigation arrow: two clean facets meeting at a ridge, soft edges, a soft shadow on the ground.
+// The marker at the front of the route: twenty small 3D shapes to pick from, each with a soft shadow on the ground.
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { mergeVertices, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
