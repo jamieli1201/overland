@@ -36,9 +36,11 @@
     <div class="row"><span>Camera</span><div class="seg small" id="camera"><button type="button" data-v="follow">Follow</button><button type="button" data-v="overview">Whole route</button></div></div>
     <label class="row"><span>Distance</span><input type="range" id="distance" min="-1" max="1" step="0.05"><output id="distanceOut"></output></label>
     <div class="row"><span>Line</span><div id="colors"></div></div>
+    <div class="row"><span>Marker</span><button type="button" id="marker" aria-expanded="false" aria-controls="markers"><canvas width="88" height="64"></canvas><b></b><svg viewBox="0 0 20 20"><path d="M6 8l4 4 4-4"/></svg></button></div>
+    <div id="markers" hidden><div class="grid" role="group" aria-label="Marker"></div><div class="row"><span>Size</span><div class="seg small" id="markerSize"><button type="button" data-v="small">Small</button><button type="button" data-v="medium">Medium</button><button type="button" data-v="large">Large</button></div></div></div>
     <label class="row switch"><span>Place names</span><input type="checkbox" id="names"><i></i></label>
   </section>
-  <footer><p id="length"></p><label class="drop slim" id="waiting" hidden><input type="file" accept="video/*,image/jpeg,image/png" multiple><span>Got Google’s video? Drop it here.</span></label><button type="button" id="go" class="main" disabled>Preview</button></footer>
+  <footer><p id="length"></p><label class="drop slim" id="waiting" hidden><input type="file" accept="video/*,image/jpeg,image/png" multiple><span>Got Google’s video? Drop it here.</span></label><button type="button" class="quiet" id="again" hidden>Use the last video again</button><button type="button" id="go" class="main" disabled>Preview</button></footer>
 </aside>
 <div id="toast" role="status"></div>
 <dialog id="export">

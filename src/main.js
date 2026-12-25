@@ -3,13 +3,14 @@ import { PlanMap } from './planmap.js';
 import { plan } from './flight.js';
 import { World } from './world.js';
 import { drawOverlay, COLORS } from './overlay.js';
+import { MARKERS, thumb } from './arrow.js';
 import { search, drive } from './services.js';
 import { espFile, overlayMov, video, openFootage, merge, save } from './export.js';
 import { lineLength, clamp } from './geo.js';
 
 const $ = (id) => document.getElementById(id);
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('overland.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('overland.' + k, JSON.stringify(v)); } catch {} } };
-const set = Object.assign({ seconds: 12, camera: 'follow', distance: 0, color: 'blue', names: true, size: 2160, fps: 30 }, store.get('settings', {}));
+const set = Object.assign({ seconds: 12, camera: 'follow', distance: 0, color: 'blue', names: true, size: 2160, fps: 30, marker: 'flat', markerSize: 'small' }, store.get('settings', {}));
 const trip = new Trip();
 const map = new PlanMap($('map'), trip);
 let mode = 'plan';
@@ -100,14 +101,24 @@ function showSettings() {
   $('names').checked = set.names;
   for (const b of $('colors').children) b.setAttribute('aria-pressed', b.dataset.v === set.color);
   map.setColor(COLORS[set.color]);
+  showMarker();
   store.set('settings', set);
 }
 for (const [k, c] of Object.entries(COLORS)) { const b = document.createElement('button'); b.type = 'button'; b.dataset.v = k; b.style.background = c; b.setAttribute('aria-label', k + ' line'); b.onclick = () => { set.color = k; showSettings(); player.draw(); }; $('colors').append(b); }
+// Twenty markers to pick from. The little pictures are drawn by the same code as the video.
+function showMarker() {
+  const m = MARKERS.find((x) => x.id === set.marker) || MARKERS[0], b = $('marker');
+  b.querySelector('b').textContent = m.name; press($('markerSize'), set.markerSize);
+  try { thumb(b.querySelector('canvas'), m.id, COLORS[set.color]); if (!$('markers').hidden) for (const x of $('markers').firstElementChild.children) { x.setAttribute('aria-pressed', x.dataset.v === m.id); thumb(x.querySelector('canvas'), x.dataset.v, COLORS[set.color]); } } catch (e) { console.error(e); }
+}
+MARKERS.forEach((m, i) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.v = m.id; b.title = m.name; b.setAttribute('aria-label', m.name); b.innerHTML = `<canvas width="104" height="84"></canvas><i>${i + 1}</i>`; b.onclick = () => { set.marker = m.id; showSettings(); player.draw(); }; $('markers').firstElementChild.append(b); });
+$('marker').onclick = () => { const open = $('markers').hidden; $('markers').hidden = !open; $('marker').setAttribute('aria-expanded', open); if (open) { showMarker(); $('markers').scrollIntoView({ block: 'nearest' }); } };
+$('markerSize').onclick = (e) => { const v = e.target.closest('button')?.dataset.v; if (v) { set.markerSize = v; showSettings(); player.draw(); } };
 $('seconds').oninput = (e) => { set.seconds = +e.target.value; showSettings(); player.replan(); };
 $('distance').oninput = (e) => { set.distance = +e.target.value; if (Math.abs(set.distance) < 0.08) set.distance = 0; showSettings(); player.replan(); };
 $('camera').onclick = (e) => { const v = e.target.closest('button')?.dataset.v; if (v) { set.camera = v; showSettings(); player.replan(0); } };
 $('names').onchange = (e) => { set.names = e.target.checked; showSettings(); player.draw(); };
-const look = () => ({ color: set.color, names: set.names });
+const look = () => ({ color: set.color, names: set.names, marker: set.marker, size: set.markerSize });
 
 /* ---------- drawing tools ---------- */
 function tool(t) { map.setTool(t); for (const b of $('tools').querySelectorAll('[data-tool]')) b.setAttribute('aria-pressed', b.dataset.tool === t); hint(); }
@@ -238,7 +249,9 @@ const title = () => { const n = trip.points.filter((p) => p.show && p.name).map(
 
 // What the last Google export looked like, so its footage can be finished later, even after the route has changed.
 const google = () => store.get('google', null);
-const remember = (name) => store.set('google', { name, trip: trip.toJSON(), opts: player.opts(), look: look() });
+let last = null; // Google's video, kept so you can try another marker without finding it again
+$('again').onclick = () => last && run('merge', last);
+const remember = (name) => store.set('google', { name, trip: trip.toJSON(), opts: player.opts() });
 
 async function run(kind, dropped) {
   ctl = new AbortController(); const { signal } = ctl, height = set.size, width = (height * 16) / 9, t0 = performance.now();
@@ -261,7 +274,8 @@ async function run(kind, dropped) {
       if (Math.abs(got - opts.seconds) > 0.6) throw new Error(`That video is ${got.toFixed(1)} s, but the route you exported is ${opts.seconds} s.`);
       await document.fonts.load('600 20px Inter').catch(() => {});
       if (g) name = g.name;
-      files = [[await merge(await plan(from, opts), g ? g.look : look(), footage, { signal, onProgress }), `${name} (Google Earth).mp4`]];
+      files = [[await merge(await plan(from, opts), look(), footage, { signal, onProgress }), `${name} (Google Earth).mp4`]];
+      last = dropped; $('again').hidden = false;
     } else {
       const fl = player.fl?.fps === set.fps && player.fl.seconds === set.seconds ? player.fl : await plan(trip, player.opts());
       player.fl = fl; $('seek').max = fl.frames; player.f = Math.min(player.f, fl.frames);
@@ -287,7 +301,7 @@ function finish(kind, files, w, h) {
     <li>Press <b>Render</b>, choose <b>Video (.mp4)</b> and keep the size at ${w} × ${h}. Google’s video shows only the map.</li>
     <li>Drop that video here. Overland adds the route, names and arrow.</li></ol>
     <label class="drop"><input type="file" accept="video/*,image/jpeg,image/png" multiple><b>Drop Google’s video here</b><span>Or click to choose it. You can close this and come back later.</span></label>`);
-  } else if (kind === 'merge') p('<p>Your video is in your downloads, with the route and arrow on it.</p><p><small>Leave Google’s credit in the corner. Google asks for it in published videos.</small></p>');
+  } else if (kind === 'merge') p('<p>Your video is in your downloads, with the route and marker on it.</p><p>Want a different marker or color? Close this, change it on the left, then press <b>Use the last video again</b>.</p><p><small>Leave Google’s credit in the corner. Google asks for it in published videos.</small></p>');
   else if (kind === 'clip') p('<p>The transparent clip is in your downloads.</p><p><small>Put it on the track above Google’s video, starting on the same frame.</small></p>');
   else p('<p>Your video is in your downloads.</p><p><small>Keep the small map credit in the corner. The satellite pictures are free for non-commercial use.</small></p>');
   const box = document.createElement('div'); box.className = 'files';

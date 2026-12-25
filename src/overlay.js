@@ -1,6 +1,6 @@
 // The transparent layer: route line, place names and the arrow. The same drawing goes on every export.
 import { project, ecef, clamp, lerp, smooth, R } from './geo.js';
-import { Arrow } from './arrow.js';
+import { Arrow, MARKERS, SIZES } from './arrow.js';
 
 export const COLORS = { blue: '#2f7df6', white: '#ffffff', red: '#e5383b', green: '#1fae6b' };
 let arrow, scratch;
@@ -10,7 +10,7 @@ export function drawOverlay(g, fl, f, cam, W, H, o) {
   arrow ||= new Arrow();
   const s = fl.progress(f), N = fl.N, last = s * (N - 1), n = Math.floor(last), here = fl.at(s);
   const color = COLORS[o.color] || o.color, t = f / fl.fps;
-  const start = smooth(t / 0.45);
+  const start = smooth(t / 0.45), size0 = SIZES[o.size] || SIZES.small, mark = MARKERS.find((m) => m.id === o.marker) || MARKERS[0];
 
   // Project the travelled part of the route.
   const pts = [];
@@ -20,6 +20,7 @@ export function drawOverlay(g, fl, f, cam, W, H, o) {
   // Ignore specks that flip between hidden and visible.
   for (let i = 1; i < pts.length - 1; i++) if (pts[i] && pts[i - 1] && pts[i + 1] && pts[i - 1].v === pts[i + 1].v) pts[i].v = pts[i - 1].v;
 
+  if (mark.gap) shorten(pts, mark.gap * size0 * H);
   const w0 = H * 0.0062, width = (z) => w0 * clamp((cam.range / z) ** 0.75, 0.42, 1.7);
   const stroke = (c, keep, extra, style) => {
     c.strokeStyle = style; c.lineCap = c.lineJoin = 'round';
@@ -43,6 +44,7 @@ export function drawOverlay(g, fl, f, cam, W, H, o) {
     layer(0.26, (c) => stroke(c, true, [1, H * 0.0045], '#000'));
     if (!white) stroke(g, true, [1, H * 0.0026], '#fff');
     stroke(g, true, [1, 0], color);
+    if (mark.trail) comet(g, pts, width, H, color);
   }
 
   // Place names stand on a thin pole. They arrive with the arrow; the overview shows them all.
@@ -57,7 +59,7 @@ export function drawOverlay(g, fl, f, cam, W, H, o) {
     names.push({ p, a, x: q[0] * W, y: q[1] * H, z: q[2] });
   }
   names.sort((a, b) => b.z - a.z);
-  const size = H * 0.0305, pole = H * 0.115;
+  const size = H * 0.0305, pole = H * (0.055 + size0);
   const me = project(cam, ecef(...here));
   for (const { p, a, x, y } of names) {
     // Names step up to make room when the arrow is on top of them.
@@ -78,8 +80,27 @@ export function drawOverlay(g, fl, f, cam, W, H, o) {
 
   // The arrow rides just above the smoothed ground.
   const hd = fl.heading[f], ahead = fl.heading[Math.min(fl.frames, f + 6)] - fl.heading[Math.max(0, f - 6)];
-  const box = arrow.draw(cam, { lng: here[0], lat: here[1], pos: ecef(...here) }, W, H, { heading: hd, bank: clamp((ahead / 12) * fl.fps * 0.0035, -0.35, 0.35), color: '#ffffff', size: (fl.wide ? 0.05 : 0.06) * lerp(0.6, 1, start) });
+  const box = arrow.draw(cam, { lng: here[0], lat: here[1], pos: ecef(...here) }, W, H, { heading: hd, bank: clamp((ahead / 12) * fl.fps * 0.0035, -0.35, 0.35), color, marker: mark.id, size: size0 * lerp(0.6, 1, start) });
   if (box) { g.globalAlpha = start; g.drawImage(arrow.canvas, box.x, box.y); g.globalAlpha = 1; }
+}
+
+// The light trail: the last stretch of the line warms up to white as it reaches the front.
+export function comet(g, pts, width, H, color) {
+  const span = H * 0.24, rgb = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16)), tail = [];
+  let run = 0;
+  for (let i = pts.length - 1; i > 0 && run < span; i--) { const a = pts[i], b = pts[i - 1]; if (!a || !b) break; tail.push([a, b, 1 - run / span]); run += Math.hypot(a.x - b.x, a.y - b.y); }
+  g.lineCap = 'round';
+  for (const [a, b, k] of tail.reverse()) if (a.v) { const t = k * k; g.strokeStyle = `rgb(${rgb.map((c) => Math.round(c + (255 - c) * t)).join()})`; g.lineWidth = width(a.z) * (1 + 0.12 * t); g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke(); }
+}
+// Pulls the end of the line back so it doesn't show through a hollow marker.
+export function shorten(pts, px) {
+  while (px > 0 && pts.length > 1) {
+    const a = pts.at(-1), b = pts.at(-2);
+    if (!a || !b) break;
+    const d = Math.hypot(a.x - b.x, a.y - b.y);
+    if (d > px) { const t = px / d; pts[pts.length - 1] = { ...a, x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }; break; }
+    pts.pop(); px -= d;
+  }
 }
 
 // Is this spot in view, or is there ground between it and the camera?

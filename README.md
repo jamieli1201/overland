@@ -9,7 +9,7 @@ So this does it for you. You put in the stops, it finds the road, and it plans t
 Download `dist/index.html` and open it in Chrome. There's nothing to install and no account.
 
 1. **Put in the route.** Type the stops, click them on the map, or hold and drag to draw the route. You don't have to draw carefully. It reads the real road outlines around your drawing and finds the drive that fits the whole shape. If a line isn't on the road yet, press **Snap to roads**. You can also grab the line and pull it if you took a different road.
-2. **Press Preview.** Pick the length, the camera and the line color.
+2. **Press Preview.** Pick the length, the camera, the line color and the marker. There are twenty markers, from a plain arrow to a light trail.
 3. **Press Export.** You get two choices.
 
 | | Google Earth look | Finished video |
