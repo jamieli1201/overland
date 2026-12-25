@@ -14,12 +14,12 @@ Download `dist/index.html` and open it in Chrome. There's nothing to install and
 
 | | Google Earth look | Finished video |
 |---|---|---|
-| What you get | A project file for Google Earth Studio, plus a transparent clip with the route and the arrow | An MP4 |
+| What you get | An MP4 on Google's map | An MP4 |
 | Picture | Google's own imagery, the sharpest | Open satellite pictures, softer when the camera is close |
-| Extra steps | Render in Earth Studio, then put the clip on top in your editor | None |
+| Extra steps | Render the project in Earth Studio, then drop Google's video back in | None |
 | Size | Up to 4K, 24, 30 or 60 fps | Up to 4K, 24, 30 or 60 fps |
 
-The transparent clip is ProRes 4444, which DaVinci Resolve, Premiere and Final Cut all read.
+Google's video only shows the map. When you drop it back in, Overland adds the route, the names and the arrow. If you'd rather layer it yourself, you can also export those as a transparent ProRes 4444 clip, which DaVinci Resolve, Premiere and Final Cut all read.
 
 ## Good to know
 

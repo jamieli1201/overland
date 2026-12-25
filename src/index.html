@@ -37,7 +37,7 @@
     <div class="row"><span>Line</span><div id="colors"></div></div>
     <label class="row switch"><span>Place names</span><input type="checkbox" id="names"><i></i></label>
   </section>
-  <footer><p id="length"></p><button type="button" id="go" class="main" disabled>Preview</button></footer>
+  <footer><p id="length"></p><label class="drop slim" id="waiting" hidden><input type="file" accept="video/*,image/jpeg,image/png" multiple><span>Got Google’s video? Drop it here.</span></label><button type="button" id="go" class="main" disabled>Preview</button></footer>
 </aside>
 <div id="toast" role="status"></div>
 <dialog id="export">
@@ -47,8 +47,9 @@
       <div class="row"><span>Size</span><div class="seg small" id="size"><button type="button" data-v="2160">4K</button><button type="button" data-v="1080">1080p</button></div></div>
       <div class="row"><span>Frames per second</span><div class="seg small" id="fps"><button type="button" data-v="24">24</button><button type="button" data-v="30">30</button><button type="button" data-v="60">60</button></div></div>
     </div>
-    <button type="button" class="card" id="doEarth"><b>Google Earth look</b><span>The sharpest picture. You get a project for Google Earth Studio and a transparent clip with the route and arrow.</span></button>
+    <button type="button" class="card" id="doEarth"><b>Google Earth look</b><span>The sharpest picture. Google makes the map video, then you drop it back here and Overland adds the route and arrow.</span></button>
     <button type="button" class="card" id="doVideo"><b>Finished video</b><span>One click, no extra steps. Uses open satellite pictures, so it’s softer when the camera is close.</span></button>
+    <label class="drop"><input type="file" accept="video/*,image/jpeg,image/png" multiple><b>Already have Google’s video?</b><span>Drop it here to add the route and arrow.</span></label>
   </div>
   <div id="working" hidden><p id="workText"></p><progress id="workBar" max="1" value="0"></progress><button type="button" class="quiet" id="cancel">Cancel</button></div>
   <div id="done" hidden></div>

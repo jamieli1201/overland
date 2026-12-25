@@ -65,6 +65,8 @@ dialog{width:min(520px,calc(100vw - 32px));padding:22px;border:0;border-radius:1
 dialog form{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
 .pair{display:grid;gap:2px;margin-bottom:14px}.pair .row{grid-template-columns:auto 1fr}.pair .seg{grid-column:2}
 .card{display:grid;gap:4px;width:100%;text-align:left;padding:16px;border-radius:13px;background:var(--field);margin-top:10px;border:1px solid transparent}.card:hover{border-color:#5b9bff}.card span{color:var(--dim)}.card b{font-weight:600;font-size:16px}
+.drop{display:grid;gap:3px;justify-items:center;text-align:center;padding:18px;margin-top:12px;border:1.5px dashed #4a5361;border-radius:13px;cursor:pointer}.drop input{position:absolute;opacity:0;width:1px;height:1px}.drop b{font-weight:600}.drop span{color:var(--dim)}
+.drop:hover,.drop:focus-within,body.dragging .drop{border-color:#5b9bff;background:#1c2431}.drop.slim{padding:11px;margin:0 0 12px;font-size:14px}
 progress{appearance:none;width:100%;height:6px;border:0;border-radius:3px;overflow:hidden;background:#2a2f38;margin:6px 0 14px}progress::-webkit-progress-bar{background:#2a2f38}progress::-webkit-progress-value{background:var(--accent)}progress::-moz-progress-bar{background:var(--accent)}
 #working p{margin:4px 0}#done ol{margin:12px 0 4px;padding-left:20px;display:grid;gap:10px}#done p{margin:6px 0}#done a{color:#8fb9ff}#done .files{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}#done .files button{height:36px;padding:0 13px;border-radius:9px;background:var(--field);color:var(--ink)}#done small{color:var(--dim);font-size:13px}
 @media(max-width:760px){
