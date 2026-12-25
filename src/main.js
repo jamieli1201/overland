@@ -4,7 +4,7 @@ import { plan } from './flight.js';
 import { World } from './world.js';
 import { drawOverlay, COLORS } from './overlay.js';
 import { MARKERS, thumb } from './arrow.js';
-import { search, drive } from './services.js';
+import { search, CREDIT } from './services.js';
 import { espFile, overlayMov, video, openFootage, merge, save } from './export.js';
 import { lineLength, clamp } from './geo.js';
 
@@ -230,6 +230,7 @@ const player = {
   icon() { $('play').innerHTML = this.playing ? '<svg viewBox="0 0 20 20"><path d="M5 4h3.500v12H5zM11.500 4H15v12h-3.500z"/></svg>' : '<svg viewBox="0 0 20 20"><path d="M6 3.500v13l10.500-6.500z"/></svg>'; $('play').setAttribute('aria-label', this.playing ? 'Pause' : 'Play'); },
 };
 window.overland.player = player;
+$('credit').textContent = CREDIT;
 player.icon();
 $('play').onclick = () => player.toggle();
 $('view').onclick = () => player.toggle();

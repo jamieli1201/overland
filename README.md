@@ -4,9 +4,13 @@ How do you show people where you drove? I make travel documentaries, and I wante
 
 So this does it for you. You put in the stops, it finds the road, and it plans the flight.
 
+![The drive from Lhasa to Shigatse in Overland, with the route following the road past Yamdrok Lake](docs/preview.jpg)
+
 ## How to use it
 
-Open [`dist/index.html`](dist/index.html), press the download button on the right, then open that file in Chrome. It works on Mac and Windows. There's nothing to install and no account.
+**[Open it here](https://jamieli1201.github.io/overland/)** in Chrome. It works on Mac and Windows, with nothing to install and no account.
+
+If you'd rather keep your own copy, open [`dist/index.html`](dist/index.html), press the download button on the right, and open that file in Chrome.
 
 1. **Put in the route.** Type the stops, click them on the map, or hold and drag to draw the route. You don't have to draw carefully. It reads the real road outlines around your drawing and finds the drive that fits the whole shape. If a line isn't on the road yet, press **Snap to roads**. You can also grab the line and pull it if you took a different road.
 2. **Press Preview.** Pick the length, the camera, the line color and the marker. The marker is a light trail, and there are nineteen others if you'd rather have an arrow or a dot.

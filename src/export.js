@@ -66,13 +66,16 @@ async function writer(width, height, fps) {
 export async function video(fl, look, world, { width, height, signal, onProgress }) {
   const out = await writer(width, height, fl.fps), { g } = out;
   world.size(width, height);
+  world.retry();
   try {
     for (let f = 0; f < fl.frames; f++) {
       stopIf(signal);
       const cam = fl.camera(f);
       // Fetch what the next second needs while this frame is drawn.
       if (f % 6 === 0) for (const k of [12, 24, 36]) if (f + k < fl.frames) world.pick(fl.camera(f + k)).forEach((t) => world.request(t));
-      world.render(cam, await world.settle(cam));
+      let list = await world.settle(cam);
+      if (list.some((t) => t.soft) && world.retry()) list = await world.settle(cam);
+      world.render(cam, list);
       g.drawImage(world.canvas, 0, 0);
       drawOverlay(g, fl, f, cam, width, height, look);
       credit(g, width, height);

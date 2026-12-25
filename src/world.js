@@ -45,7 +45,6 @@ export class World {
     this.gl.setClearColor(this.haze, 1);
     this.tiles = new Map(); this.queue = []; this.active = 0; this.tick = 0;
     this.index = grid();
-    this.failed = 0;
   }
   size(w, h) { if (this.w !== w || this.h !== h) { this.w = w; this.h = h; this.gl.setPixelRatio(1); this.gl.setSize(w, h, false); } }
   tile(z, x, y) { const k = key(z, x, y); let t = this.tiles.get(k); if (!t) this.tiles.set(k, (t = new Tile(z, x, y))); return t; }
@@ -76,9 +75,11 @@ export class World {
   pump() { while (this.active < 20 && this.queue.length) { this.active++; this.queue.shift()().finally(() => { this.active--; this.pump(); }); } }
   async fetch(t) {
     const dz = Math.max(0, Math.min(12, t.z - 3)), k = 2 ** (t.z - dz), dx = Math.floor(t.x / k), dy = Math.floor(t.y / k);
-    const dem = loadDem(dz, dx, dy).ready.catch(() => null);
+    // Map servers skip a beat now and then. Keep asking for a while, and remember a piece that still didn't come.
+    const gone = (e) => { if (e.status !== 404 && e.status !== 400) t.soft = true; return null; };
+    const dem = loadDem(dz, dx, dy).ready.catch(gone);
     let bmp = null;
-    try { bmp = await createImageBitmap(await (await get(tileUrl(URLS.satellite, t.z, t.x, t.y))).blob()); } catch { this.failed++; }
+    try { bmp = await createImageBitmap(await (await get(tileUrl(URLS.satellite, t.z, t.x, t.y), { tries: 6 })).blob()); } catch (e) { gone(e); }
     const g = await dem;
     if (bmp) {
       const tex = new THREE.Texture(bmp);
@@ -162,8 +163,11 @@ export class World {
   }
   trim(now) {
     const old = [...this.tiles.values()].filter((t) => t.state === 2 && t.used < now - 90 && t.z > TOP + 2).sort((a, b) => a.used - b.used).slice(0, 500);
-    for (const t of old) { this.scene.remove(t.mesh); t.mesh.geometry.dispose(); t.mesh.material.dispose(); if (!t.shared) { t.tex.dispose(); t.tex.image?.close?.(); } this.tiles.delete(t.key); }
+    for (const t of old) this.drop(t);
   }
+  drop(t) { this.scene.remove(t.mesh); t.mesh.geometry.dispose(); t.mesh.material.dispose(); if (!t.shared) { t.tex.dispose(); t.tex.image?.close?.(); } this.tiles.delete(t.key); }
+  // Pieces that didn't arrive get a fresh start. Returns how many there were.
+  retry() { const list = [...this.tiles.values()].filter((t) => t.soft && t.state === 2); list.forEach((t) => this.drop(t)); return list.length; }
 }
 // Points a three.js camera the same way as ours, with the eye at the origin.
 export function aim(c, cam, near, far) {

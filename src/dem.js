@@ -21,7 +21,7 @@ export function loadDem(z, x, y) {
   let t = tiles.get(k);
   if (!t) {
     t = { data: null };
-    t.ready = get(tileUrl(URLS.terrain, z, x, y)).then((r) => r.blob()).then(decode)
+    t.ready = get(tileUrl(URLS.terrain, z, x, y), { tries: 6 }).then((r) => r.blob()).then(decode)
       .catch((e) => { if (e.status === 404) return { n: 2, h: new Float32Array(4) }; tiles.delete(k); throw e; })
       .then((d) => (t.data = d));
     t.ready.catch(() => {});
