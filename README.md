@@ -1,0 +1,48 @@
+# Overland
+
+How do you show people where you drove? I make travel documentaries, and I wanted those 3D map shots where the camera flies over the mountains and follows the car. Google Earth Studio can do it, but you have to set up every camera move by hand. That takes forever for a ten second transition.
+
+So this does it for you. You put in the stops, it finds the road, and it plans the flight.
+
+## How to use it
+
+Download `dist/index.html` and open it in Chrome. There's nothing to install and no account.
+
+1. **Put in the route.** Type the stops, click them on the map, or hold and drag to draw the route. You can grab the line and pull it if you took a different road.
+2. **Press Preview.** Pick the length, the camera and the line color.
+3. **Press Export.** You get two choices.
+
+| | Google Earth look | Finished video |
+|---|---|---|
+| What you get | A project file for Google Earth Studio, plus a transparent clip with the route and the arrow | An MP4 |
+| Picture | Google's own imagery, the sharpest | Open satellite pictures, softer when the camera is close |
+| Extra steps | Render in Earth Studio, then put the clip on top in your editor | None |
+| Size | Up to 4K, 24, 30 or 60 fps | Up to 4K, 24, 30 or 60 fps |
+
+The transparent clip is ProRes 4444, which DaVinci Resolve, Premiere and Final Cut all read.
+
+## Good to know
+
+- **It needs the internet.** The maps, roads and terrain all load while you use it.
+- **The route is only as good as the map.** It follows OpenStreetMap roads. If a road isn't there, turn off *Follow roads* and draw it.
+- **Earth Studio needs access.** It only runs in Chrome, and the first time you have to ask Google for access with a short form. The finished video doesn't need any of that.
+- **Keep the credits.** Google asks for its credit to stay on screen in published videos. The satellite pictures in the finished video are free for non-commercial use, and the credit is already in the corner.
+- **Shortcuts.** `C` click, `D` draw, `Ctrl/⌘ Z` undo, `Space` play.
+- **Your route stays on your computer.** It's saved in your browser. Only the map requests go out.
+
+## Build it yourself
+
+```
+npm install
+npm run build
+```
+
+That writes one file, `dist/index.html`.
+
+## What it runs on
+
+Satellite: [Sentinel-2 cloudless](https://cloudless.eox.at) by EOX (contains modified Copernicus Sentinel data 2024). Terrain: [Mapterhorn](https://mapterhorn.com), from Copernicus DEM. Roads: [OSRM](https://project-osrm.org). Search: [Photon](https://photon.komoot.io). Drawing map: [OpenFreeMap](https://openfreemap.org). Map data © OpenStreetMap contributors.
+
+Libraries: three.js, MapLibre GL JS, Mediabunny. Font: Inter.
+
+MIT license.

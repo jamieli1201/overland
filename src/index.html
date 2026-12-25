@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Overland</title>
+<meta name="description" content="Turn a road trip into a 3D map flight for your travel video.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2316181c'/%3E%3Cpath d='M16 6l8 20-8-4.6z' fill='%23c9d3e4'/%3E%3Cpath d='M16 6L8 26l8-4.6z' fill='%23fff'/%3E%3C/svg%3E">
+<style>/*CSS*/</style>
+</head>
+<body>
+<main id="stage">
+  <div id="map" data-tool="click"></div>
+  <div id="tools" role="toolbar" aria-label="Route tools">
+    <div class="seg" role="group" aria-label="How to add to the route">
+      <button type="button" data-tool="click" aria-pressed="true" title="Click the map to add points (C)"><svg viewBox="0 0 20 20"><path d="M10 17s5-4.6 5-8.6A5 5 0 0 0 5 8.400C5 12.400 10 17 10 17z"/><circle cx="10" cy="8.300" r="1.700"/></svg>Click</button>
+      <button type="button" data-tool="draw" aria-pressed="false" title="Drag to draw the route (D)"><svg viewBox="0 0 20 20"><path d="M3 15c3-7 5 2 7.500-3S14 4 17 6"/></svg>Draw</button>
+    </div>
+    <label class="switch"><input type="checkbox" id="roads" checked><i></i>Follow roads</label>
+    <button type="button" class="icon" id="undo" title="Undo (⌘Z or Ctrl+Z)" aria-label="Undo"><svg viewBox="0 0 20 20"><path d="M4 8h8a4 4 0 0 1 0 8H8M4 8l3.500-3.500M4 8l3.500 3.500"/></svg></button>
+    <button type="button" class="icon" id="clear" title="Clear the route" aria-label="Clear the route"><svg viewBox="0 0 20 20"><path d="M4.500 6h11M8 6V4h4v2m-6 0 .7 10h6.600L14 6"/></svg></button>
+  </div>
+  <p id="hint"></p>
+  <div id="player" hidden>
+    <canvas id="view"></canvas>
+    <div id="loading" hidden></div>
+    <div id="bar"><button type="button" class="icon" id="play" aria-label="Play"></button><input type="range" id="seek" min="0" max="1" step="1" value="0" aria-label="Position"><output id="time"></output></div>
+  </div>
+</main>
+<aside id="panel">
+  <header><h1><svg viewBox="0 0 32 32"><path d="M16 4l9 23-9-5.200z" fill="#aebbd0"/><path d="M16 4L7 27l9-5.200z" fill="#fff"/></svg>Overland</h1><button type="button" class="quiet" id="back" hidden>Edit route</button></header>
+  <section id="stops" aria-label="Stops"></section>
+  <section id="look">
+    <label class="row"><span>Length</span><input type="range" id="seconds" min="5" max="40" step="1"><output id="secondsOut"></output></label>
+    <div class="row"><span>Camera</span><div class="seg small" id="camera"><button type="button" data-v="follow">Follow</button><button type="button" data-v="overview">Whole route</button></div></div>
+    <label class="row"><span>Distance</span><input type="range" id="distance" min="-1" max="1" step="0.05"><output id="distanceOut"></output></label>
+    <div class="row"><span>Line</span><div id="colors"></div></div>
+    <label class="row switch"><span>Place names</span><input type="checkbox" id="names"><i></i></label>
+  </section>
+  <footer><p id="length"></p><button type="button" id="go" class="main" disabled>Preview</button></footer>
+</aside>
+<div id="toast" role="status"></div>
+<dialog id="export">
+  <form method="dialog"><h2>Export</h2><button class="icon" aria-label="Close" id="closeExport"><svg viewBox="0 0 20 20"><path d="M5 5l10 10M15 5L5 15"/></svg></button></form>
+  <div id="choose">
+    <div class="pair">
+      <div class="row"><span>Size</span><div class="seg small" id="size"><button type="button" data-v="2160">4K</button><button type="button" data-v="1080">1080p</button></div></div>
+      <div class="row"><span>Frames per second</span><div class="seg small" id="fps"><button type="button" data-v="24">24</button><button type="button" data-v="30">30</button><button type="button" data-v="60">60</button></div></div>
+    </div>
+    <button type="button" class="card" id="doEarth"><b>Google Earth look</b><span>The sharpest picture. You get a project for Google Earth Studio and a transparent clip with the route and arrow.</span></button>
+    <button type="button" class="card" id="doVideo"><b>Finished video</b><span>One click, no extra steps. Uses open satellite pictures, so it’s softer when the camera is close.</span></button>
+  </div>
+  <div id="working" hidden><p id="workText"></p><progress id="workBar" max="1" value="0"></progress><button type="button" class="quiet" id="cancel">Cancel</button></div>
+  <div id="done" hidden></div>
+</dialog>
+<script>/*WORKER*/</script>
+<script>/*JS*/</script>
+</body>
+</html>
