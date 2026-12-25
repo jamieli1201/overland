@@ -14,9 +14,9 @@ export function drawOverlay(g, fl, f, cam, W, H, o) {
 
   // Project the travelled part of the route.
   const pts = [];
-  const push = (p, lng, lat, h) => { const q = project(cam, p); pts.push(q[2] > cam.range * 0.03 ? { x: q[0] * W, y: q[1] * H, z: q[2], v: seen(fl, cam, lng, lat, h, q[2]) } : null); };
-  for (let i = 0; i <= n; i++) push(fl.pts[i], fl.lng[i], fl.lat[i], fl.h[i]);
-  push(ecef(...here), ...here);
+  const push = (p, lng, lat, h, roofs) => { const q = project(cam, p); pts.push(q[2] > cam.range * 0.03 ? { x: q[0] * W, y: q[1] * H, z: q[2], v: seen(fl, cam, lng, lat, h, q[2], roofs) } : null); };
+  for (let i = 0; i <= n; i++) push(fl.pts[i], fl.lng[i], fl.lat[i], fl.h[i], fl.city[i]);
+  push(ecef(...here), ...here, fl.city[n]);
   // Ignore specks that flip between hidden and visible.
   for (let i = 1; i < pts.length - 1; i++) if (pts[i] && pts[i - 1] && pts[i + 1] && pts[i - 1].v === pts[i + 1].v) pts[i].v = pts[i - 1].v;
 
@@ -83,8 +83,8 @@ export function drawOverlay(g, fl, f, cam, W, H, o) {
 }
 
 // Is this spot in view, or is there ground between it and the camera?
-function seen(fl, cam, lng, lat, h, z) {
-  const c = cam.from, tol = Math.max(18, cam.range * 0.0012);
+function seen(fl, cam, lng, lat, h, z, roofs) {
+  const c = cam.from, tol = Math.max(18, cam.range * 0.0012) + roofs * 1.7;
   for (let i = 1; i <= 22; i++) {
     const u = (i / 22) ** 1.7, alt = lerp(h, c[2], u) - (z * z * u * (1 - u)) / (2 * R);
     if (alt > 8900) return true;

@@ -43,6 +43,35 @@ def road(a,b):
         for i in range(2): r2[2:-2,i]=np.convolve(r[:,i],k,'valid')
     t=np.linspace(0,len(r2)-1,len(r2)*4); g=np.stack([np.interp(t,np.arange(len(r2)),r2[:,i]) for i in (0,1)],1)
     return [[W+(q[1]+.5)*Q/NX*(E-W),N-(q[0]+.5)*Q/NY*(N-S)] for q in g]
+# A made-up dense city by the coordinates of Kowloon: street grid, avenues split by direction, alleys, and a flyover that touches nothing below it.
+import mapbox_vector_tile as mvt
+CX,CY=114.17,22.31; KX=111319.5*math.cos(math.radians(CY)); KY=110750.
+def P(x,y): return (CX+x/KX,CY+y/KY)
+CITY=[]
+for i in range(-40,41):
+    major=i%5==0; a=i*120.
+    for ax in (0,1):
+        pts=[(t*60.,a) for t in range(-80,81)]
+        f=lambda o:[P(x,y+o) if ax==0 else P(y+o,x) for x,y in pts]
+        if major: CITY+=[('primary',1,'',f(8)),('primary',-1,'',f(-8))]
+        else: CITY.append(('minor',0,'',f(0)))
+for i in range(-38,38,2):
+    for j in range(-38,38,3): CITY.append(('service',0,'',[P(i*120.+50,j*120.),P(i*120.+50,j*120.+70)]))
+CITY.append(('motorway',0,'bridge',[P(t*50.-3000,t*50.*.8-2300) for t in range(0,121)]))
+from shapely.geometry import LineString, box
+def road_tile(z,x,y):
+    lo,la=[(x/2**z)*360-180,((x+1)/2**z)*360-180],[math.degrees(math.atan(math.sinh(math.pi*(1-2*(y+k)/2**z)))) for k in (0,1)]
+    mer=lambda p:((p[0]+180)/360*2**z-x,(0.5-math.log((1+math.sin(math.radians(p[1])))/(1-math.sin(math.radians(p[1]))))/(4*math.pi))*2**z-y)
+    B=box(-1/64,-1/64,1+1/64,1+1/64); feats=[]
+    for c,o,br,pts in CITY:
+        g=LineString([mer(p) for p in pts]).intersection(B)
+        for q in getattr(g,'geoms',[g]):
+            if q.geom_type!='LineString' or q.is_empty: continue
+            q=q.simplify(1/4096); pr={'class':c}
+            if o: pr['oneway']=o
+            if br: pr['brunnel']=br; pr['layer']=1
+            feats.append({'geometry':LineString([(X*4096,Y*4096) for X,Y in q.coords]),'properties':pr})
+    return mvt.encode([{'name':'transportation','features':feats}],default_options={'y_coord_down':True,'extents':4096}) if feats else mvt.encode([{'name':'water','features':[]}])
 PLACES={'Lhasa':(91.13,29.65),'Shigatse':(88.88,29.27),'Gyantse':(89.60,28.91),'Nagarze':(90.40,28.97),'Nyingchi':(92.6,29.65),'Damxung':(91.10,30.48),'Zhongba':(88.1,29.8)}
 class Hd(BaseHTTPRequestHandler):
     protocol_version='HTTP/1.1'
@@ -68,6 +97,9 @@ class Hd(BaseHTTPRequestHandler):
             line=[]
             for a,b in zip(pts,pts[1:]): g=road(a,b); line+=g[1:] if line else g
             return s.js({'code':'Ok','routes':[{'geometry':{'type':'LineString','coordinates':line},'distance':1}],'waypoints':[{'location':list(p),'distance':20.} for p in pts]})
+        if u.path=='/planet': return s.js({'tiles':['http://127.0.0.1:8123/roads/{z}/{x}/{y}'],'maxzoom':14})
+        m=re.match(r'/roads/(\d+)/(\d+)/(\d+)',u.path)
+        if m: return s.out(road_tile(*map(int,m.groups())),'application/x-protobuf')
         if u.path=='/reverse':
             lo,la=float(q['lon'][0]),float(q['lat'][0]); n=min(PLACES,key=lambda k:math.hypot(PLACES[k][0]-lo,PLACES[k][1]-la))
             return s.js({'type':'FeatureCollection','features':[{'type':'Feature','properties':{'osm_key':'place','osm_value':'neighbourhood','name':'白林社区','city':n,'country':'China'},'geometry':{'type':'Point','coordinates':[lo,la]}}]})

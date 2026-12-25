@@ -32,6 +32,8 @@ export class PlanMap extends EventTarget {
     m.addLayer({ ...base, id: 'stroke', source: 'stroke', paint: { 'line-color': this.color, 'line-width': 4.5, 'line-opacity': 0.75 } });
     this.loaded = true; this.refresh(); this.fit(false);
   }
+  // Metres on the ground per screen pixel right now: how precise a click or a drawing can be.
+  mpp() { return (78271.517 * Math.cos((this.map.getCenter().lat * Math.PI) / 180)) / 2 ** this.map.getZoom(); }
   setColor(c) { this.color = c === '#ffffff' ? '#1b1d21' : c; if (this.loaded) for (const l of ['route', 'stroke']) this.map.setPaintProperty(l, 'line-color', this.color); document.documentElement.style.setProperty('--route', this.color); }
   setTool(t) {
     this.tool = t;
@@ -44,7 +46,7 @@ export class PlanMap extends EventTarget {
       if (this.tool !== 'click' || this.skip) { this.skip = false; return; }
       if (this.closePop()) return;
       const p = e.lngLat.wrap();
-      this.trip.append(p.lng, p.lat);
+      this.trip.append(p.lng, p.lat, { mpp: this.mpp() });
     });
     // Grab the line itself to pull the route somewhere else.
     m.on('mousemove', 'route-hit', () => { if (this.tool === 'click' && !this.pull) box.style.cursor = 'grab'; });
@@ -57,7 +59,7 @@ export class PlanMap extends EventTarget {
       this.pull = true;
       const move = (v) => {
         if (!p && Math.hypot(v.point.x - start.x, v.point.y - start.y) < 5) return;
-        if (!p) p = this.trip.insert(i + 1, v.lngLat.lng, v.lngLat.lat);
+        if (!p) p = this.trip.insert(i + 1, v.lngLat.lng, v.lngLat.lat, { mpp: this.mpp() });
         else this.trip.move(p, v.lngLat.lng, v.lngLat.lat, false);
       };
       m.on('mousemove', move);
@@ -77,7 +79,7 @@ export class PlanMap extends EventTarget {
       add(e); box.setPointerCapture(e.pointerId);
     });
     box.addEventListener('pointermove', (e) => { if (pts) add(e); });
-    const end = () => { if (!pts) return; const p = pts; pts = null; m.getSource('stroke')?.setData(EMPTY); this.trip.draw(p, this.joined); };
+    const end = () => { if (!pts) return; const p = pts; pts = null; m.getSource('stroke')?.setData(EMPTY); this.trip.draw(p, this.joined, this.mpp()); };
     box.addEventListener('pointerup', end); box.addEventListener('pointercancel', end);
   }
   legAt(l) {

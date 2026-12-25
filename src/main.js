@@ -113,6 +113,7 @@ const look = () => ({ color: set.color, names: set.names });
 function tool(t) { map.setTool(t); for (const b of $('tools').querySelectorAll('[data-tool]')) b.setAttribute('aria-pressed', b.dataset.tool === t); hint(); }
 $('tools').querySelectorAll('[data-tool]').forEach((b) => (b.onclick = () => tool(b.dataset.tool)));
 $('roads').onchange = (e) => trip.setRoads(e.target.checked);
+$('snap').onclick = () => trip.snapAll();
 $('undo').onclick = () => trip.undo() || toast('Nothing to undo.');
 $('clear').onclick = () => trip.clear();
 function hint() {
@@ -124,7 +125,7 @@ addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase();
   if ((e.metaKey || e.ctrlKey) && k === 'z') { e.preventDefault(); if (mode === 'plan') trip.undo(); return; }
   if (e.metaKey || e.ctrlKey || e.altKey) return;
-  if (mode === 'plan') { if (k === 'd') tool('draw'); if (k === 'c') tool('click'); }
+  if (mode === 'plan') { if (k === 'd') tool('draw'); if (k === 'c') tool('click'); if (k === 's') trip.snapAll(); }
   else if (k === ' ') { e.preventDefault(); player.toggle(); }
   else if ((k === 'arrowleft' || k === 'arrowright') && e.target.type !== 'range') { e.preventDefault(); player.step(k === 'arrowleft' ? -1 : 1); }
 });
@@ -133,6 +134,7 @@ trip.addEventListener('change', () => {
   drawStops(); hint();
   const m = lineLength(trip.legs.flatMap((l) => l.line || []));
   $('roads').checked = trip.roads;
+  $('snap').disabled = !trip.legs.length || trip.busy; $('snap').classList.toggle('now', trip.loose && !trip.busy); $('snap').lastElementChild.textContent = trip.busy ? 'Snapping…' : 'Snap to roads';
   $('length').textContent = trip.busy ? 'Finding the road…' : trip.points.length < 2 ? '' : m > 1e5 ? Math.round(m / 1000).toLocaleString('en') + ' km' : (m / 1000).toFixed(1) + ' km';
   $('go').disabled = mode === 'plan' && !trip.ready;
   store.set('trip', trip);

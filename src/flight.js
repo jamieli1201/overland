@@ -46,6 +46,10 @@ export async function plan(trip, o, onProgress) {
   await ground.load(near, 0.3, (f) => onProgress?.(f * 0.7));
   const h = Float64Array.from(rs.pts, (p, i) => ground.at(lng[i], lat[i]));
 
+  const road = L / N < 60 ? streetLevel(h, L / (N - 1)) : h; // on long drives a rooftop is smaller than a pixel
+  // How built-up it is around each spot, so rooftops don't count as hiding the street.
+  const near4 = Math.max(1, Math.round((400 * (N - 1)) / L)), city = h.map((v, i) => { let m = 0; for (let j = Math.max(0, i - near4); j <= Math.min(N - 1, i + near4); j++) m = Math.max(m, h[j] - road[j]); return m > 4 && m < 180 && L / N < 60 ? m : 0; });
+
   const S = [], K = [];
   for (let k = 0; k < KN; k++) { K.push((k * KEY) / fps); S.push(progress(K[k], T)); }
   const kps = fps / KEY;
@@ -150,15 +154,35 @@ export async function plan(trip, o, onProgress) {
   }
   const heading = gaussian(face, 0.16 * fps);
 
-  const pts = Array.from({ length: N }, (_, i) => ecef(lng[i], lat[i], h[i]));
+  const pts = Array.from({ length: N }, (_, i) => ecef(lng[i], lat[i], road[i]));
   const stops = trip.points.map((p, i) => ({ name: p.show ? p.name : '', s: marks[i] / marks.at(-1), lng: 0, lat: 0, h: 0 }));
-  for (const p of stops) { p.lng = at(p.s, lng); p.lat = at(p.s, lat); p.h = at(p.s, h); p.pos = ecef(p.lng, p.lat, p.h); }
+  for (const p of stops) { p.lng = at(p.s, lng); p.lat = at(p.s, lat); p.h = at(p.s, road); p.pos = ecef(p.lng, p.lat, p.h); }
 
   return {
-    N, L, lng, lat, h, pts, stops, frames, fps, seconds: T, range, ground, wide, camera, heading, cams, KEY,
+    N, L, lng, lat, h: road, city, pts, stops, frames, fps, seconds: T, range, ground, wide, camera, heading, cams, KEY,
     progress: (f) => progress(f / fps, T),
-    at: (s) => [at(s, lng), at(s, lat), at(s, h)],
+    at: (s) => [at(s, lng), at(s, lat), at(s, road)],
     // Smoothed ground height keeps the arrow from bouncing.
     rest: (s) => at(s, hs), look,
   };
+}
+
+// The height map includes rooftops, so in a city the line would ride over buildings. Roads can't climb that fast:
+// anything steeper than a road gets pressed down to street level. Mountains over a tunnel are left alone.
+function streetLevel(h, step) {
+  const n = h.length, low = Float64Array.from(h), out = Float64Array.from(h), GRADE = 0.11 * step, far = Math.max(1, Math.round(1000 / step));
+  for (let i = 1; i < n; i++) low[i] = Math.min(low[i], low[i - 1] + GRADE);
+  for (let i = n - 2; i >= 0; i--) low[i] = Math.min(low[i], low[i + 1] + GRADE);
+  for (let i = 0; i < n;) {
+    if (h[i] - low[i] < 3) { i++; continue; }
+    let j = i, top = 0;
+    while (j < n && h[j] - low[j] >= 3) { top = Math.max(top, h[j] - low[j]); j++; }
+    const keep = smooth((top - 110) / 70); // buildings are rarely over 110 m on a 30 m grid
+    for (let k = i; k < j; k++) {
+      const a = Math.max(0, k - far), b = Math.min(n - 1, k + far), climb = Math.abs(low[b] - low[a]) / ((b - a) * step || 1);
+      out[k] = lerp(low[k], h[k], Math.max(keep, smooth((climb - 0.02) / 0.025))); // a mountain road, not a street
+    }
+    i = j;
+  }
+  return gaussian(out, Math.min(6, 40 / step));
 }

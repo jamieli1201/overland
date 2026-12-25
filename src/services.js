@@ -7,6 +7,7 @@ export const URLS = Object.assign({
   terrain: 'https://tiles.mapterhorn.com/{z}/{x}/{y}.webp',
   satellite: 'https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2024_3857/default/g/{z}/{y}/{x}.jpg',
   map: 'https://tiles.openfreemap.org/styles/positron',
+  roads: 'https://tiles.openfreemap.org/planet',
 }, globalThis.OVERLAND_URLS || {});
 export const CREDIT = 'Sentinel-2 cloudless by EOX (contains modified Copernicus Sentinel data 2024) · Copernicus DEM · Mapterhorn · © OpenStreetMap';
 

@@ -1,6 +1,6 @@
 import os; ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 from playwright.async_api import async_playwright
-U="window.OVERLAND_URLS={search:'http://127.0.0.1:8123/search',reverse:'http://127.0.0.1:8123/reverse',route:['http://127.0.0.1:8123/route/v1/driving/'],terrain:'http://127.0.0.1:8123/dem/{z}/{x}/{y}',satellite:'http://127.0.0.1:8123/sat/{z}/{x}/{y}',map:'http://127.0.0.1:8123/style'}"
+U="window.OVERLAND_URLS={search:'http://127.0.0.1:8123/search',reverse:'http://127.0.0.1:8123/reverse',route:['http://127.0.0.1:8123/route/v1/driving/'],terrain:'http://127.0.0.1:8123/dem/{z}/{x}/{y}',satellite:'http://127.0.0.1:8123/sat/{z}/{x}/{y}',map:'http://127.0.0.1:8123/style',roads:'http://127.0.0.1:8123/planet'}"
 class App:
     def __init__(s,w=1440,h=860,url='file://'+ROOT+'/dist/index.html',init=U): s.w,s.h,s.url,s.init=w,h,url,init
     async def __aenter__(s):

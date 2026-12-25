@@ -1,13 +1,14 @@
 // The trip: points joined by legs. A leg follows roads, or keeps the shape you drew.
 import { dist, lineLength, resample, gaussian } from './geo.js';
 import { drive, nameOf } from './services.js';
+import { snap } from './snap.js';
 
 let uid = 1;
 export class Trip extends EventTarget {
   points = []; legs = []; roads = true; undoStack = [];
   changed() { this.dispatchEvent(new Event('change')); }
   say(text) { this.dispatchEvent(new CustomEvent('note', { detail: text })); }
-  toJSON() { return { v: 1, roads: this.roads, points: this.points, legs: this.legs.map(({ busy, job, ...l }) => l) }; }
+  toJSON() { return { v: 2, roads: this.roads, points: this.points, legs: this.legs.map(({ busy, job, ...l }) => l) }; }
   load(j) {
     this.points = j.points || []; this.legs = j.legs || []; this.roads = j.roads !== false;
     for (const p of this.points) uid = Math.max(uid, p.id + 1);
@@ -35,19 +36,33 @@ export class Trip extends EventTarget {
   }
   insert(i, lng, lat, o = {}) {
     this.mark();
-    const p = this.point(lng, lat, { show: false, ...o }), kind = this.legs[i - 1]?.kind === 'road' || this.roads ? 'road' : 'line';
-    this.points.splice(i, 0, p); this.legs.splice(i - 1, 1, { kind }, { kind });
+    const p = this.point(lng, lat, { show: false, ...o }), old = this.legs[i - 1], kind = old?.kind === 'road' || this.roads ? 'road' : 'line';
+    let two = [{ kind }, { kind }];
+    if (old?.sketch && old.line?.length > 8) {
+      // Pulling on a drawn stretch only changes the part near the pull; the rest keeps its shape.
+      const { pts } = resample(old.line, 120);
+      let k = 0, bd = Infinity;
+      pts.forEach((q, j) => { const d = dist(q, [lng, lat]); if (d < bd) { bd = d; k = j; } });
+      const at = [lng, lat], a = pts.slice(0, Math.max(1, k - 12)), b = pts.slice(Math.min(119, k + 12)), fine = { kind, mpp: o.mpp || old.mpp, wide: 1 };
+      two = [{ ...fine, sketch: [...a, at] }, { ...fine, sketch: [at, ...b] }];
+    }
+    this.points.splice(i, 0, p); this.legs.splice(i - 1, 1, ...two);
     this.solve(i - 1); this.solve(i); this.changed();
     return p;
   }
   move(p, lng, lat, done = true) {
-    p.lng = lng; p.lat = lat;
+    p.lng = lng; p.lat = lat; delete p.raw;
     const i = this.points.indexOf(p);
     for (const k of [i - 1, i]) {
       const l = this.legs[k];
       if (!l) continue;
-      if (l.sketch) { l.kind = this.roads ? 'road' : 'line'; delete l.sketch; }
-      if (done) this.solve(k); else l.line = [[this.points[k].lng, this.points[k].lat], [this.points[k + 1].lng, this.points[k + 1].lat]];
+      if (l.sketch) {
+        // A nudge keeps the drawn shape. A big move starts that stretch over.
+        const end = k === i ? l.sketch[0] : l.sketch.at(-1);
+        l.kind = this.roads ? 'road' : 'line';
+        if (dist(end, [lng, lat]) > lineLength(l.sketch) * 0.3) { delete l.sketch; delete l.fit; }
+      }
+      if (done) this.solve(k); else if (!l.sketch) l.line = [[this.points[k].lng, this.points[k].lat], [this.points[k + 1].lng, this.points[k + 1].lat]];
     }
     this.changed();
   }
@@ -71,7 +86,7 @@ export class Trip extends EventTarget {
     this.changed();
   }
   // A freehand stroke. `near` says whether it started on the end of the route.
-  draw(stroke, near) {
+  draw(stroke, near, mpp) {
     if (stroke.length < 3 || lineLength(stroke) < 30) return;
     this.mark();
     const a = stroke[0], b = stroke.at(-1), last = this.points.at(-1);
@@ -80,7 +95,7 @@ export class Trip extends EventTarget {
     else if (near && this.points.length > 1 && !last.typed) last.show = false;
     const p = this.point(b[0], b[1]);
     this.points.push(p); this.autoname(p);
-    this.legs.push({ kind: this.roads ? 'road' : 'line', sketch: tidy(stroke) });
+    this.legs.push({ kind: this.roads ? 'road' : 'line', sketch: tidy(stroke), mpp });
     this.solve(this.legs.length - 1);
     this.changed();
   }
@@ -93,21 +108,73 @@ export class Trip extends EventTarget {
     const shape = leg.sketch ? [from, ...leg.sketch.slice(1, -1), to] : [from, to];
     leg.line = shape;
     if (leg.kind === 'line') { leg.busy = false; this.changed(); return; }
+    if (leg.sketch) return this.fit(i, i + 1, leg.wide || 1);
     leg.busy = true;
     const job = (leg.job = Symbol()), direct = lineLength(shape);
-    const n = leg.sketch ? Math.min(14, Math.max(2, Math.round(shape.length / 9))) : 2;
-    const vias = n > 2 ? resample(shape, n).pts : [from, to];
     let r = null, failed = false;
-    try { r = await drive(vias); } catch { failed = true; }
+    try { r = await drive([from, to]); } catch { failed = true; }
     if (leg.job !== job || !this.legs.includes(leg)) return;
     leg.busy = false;
-    const far = r && Math.max(r.off[0], r.off.at(-1)) > Math.max(3000, direct * 0.12);
-    if (r && !far && n > 2) r.line = unspur(r.line, r.snapped.slice(1, -1));
-    const long = r && leg.sketch && lineLength(r.line) > direct * 1.8;
-    if (r && !far && !long && r.line.length > 1) leg.line = r.line;
+    const far = r && Math.max(...r.off) > Math.max(3000, direct * 0.12);
+    if (r && !far && r.line.length > 1) leg.line = r.line;
     else {
       leg.kind = 'line';
-      this.say(failed ? 'The road service didn’t answer, so I used your line as is.' : leg.sketch ? 'No road matches that line, so I kept your drawing.' : 'No road between those points, so I used a straight line.');
+      this.say(failed ? 'The road service didn’t answer, so I used a straight line.' : 'No road between those points, so I used a straight line.');
+    }
+    this.changed();
+  }
+
+  /* ---- lining a drawing up with real roads ---- */
+  // Clicks placed close together are a rough tracing, not separate drives.
+  traced(i) { const a = this.points[i], b = this.points[i + 1], m = b.mpp || a.mpp; return !!m && dist([a.lng, a.lat], [b.lng, b.lat]) < 240 * m; }
+  // Stretches between places you typed. Everything inside one gets matched together.
+  runs() { const out = []; let a = 0; for (let i = 1; i < this.points.length; i++) if (this.points[i].typed || i === this.points.length - 1) { out.push([a, i]); a = i; } return out; }
+  rough(a, b) { return this.legs.slice(a, b).some((l, k) => l.kind === 'line' || (!l.fit && (l.sketch || (b - a > 1 && this.traced(a + k))))); }
+  get loose() { return this.runs().some(([a, b]) => this.rough(a, b)); }
+
+  // The one-click button. A second press on a route that already fits tries a looser match.
+  async snapAll() {
+    if (!this.legs.length || this.busy) return;
+    const runs = this.runs(), rough = runs.filter(([a, b]) => this.rough(a, b));
+    const again = runs.filter(([a, b]) => this.legs.slice(a, b).some((l) => l.fit));
+    if (!rough.length && !again.length) return this.say('The route already follows the roads.');
+    this.mark(); this.roads = true;
+    if (!rough.length) this.say('Trying a looser match. Undo brings the last one back.');
+    await Promise.all((rough.length ? rough : again).map(([a, b]) => {
+      const now = Math.max(...this.legs.slice(a, b).map((l) => l.wide || 1));
+      return this.fit(a, b, rough.length ? 1 : now >= 3 ? 1 : now * 1.8);
+    }));
+  }
+  async fit(a, b, wide) {
+    const legs = this.legs.slice(a, b), pts = this.points.slice(a, b + 1), pos = (p) => p.raw || [p.lng, p.lat];
+    // The rough shape: drawings as drawn, tracings point to point, long drives as already routed.
+    const shape = [pos(pts[0])];
+    legs.forEach((l, k) => { if (l.sketch) shape.push(...l.sketch.slice(1, -1)); else if (l.kind === 'road' && l.line?.length > 2 && !this.traced(a + k)) shape.push(...l.line.slice(1, -1)); shape.push(pos(pts[k + 1])); });
+    const long = lineLength(shape), mpp = Math.max(...legs.map((l) => l.mpp || 0), ...pts.map((p) => p.mpp || 0)) || long / 400;
+    const job = Symbol();
+    for (const l of legs) { l.job = job; l.busy = true; l.line ||= shape; }
+    this.changed();
+    // A point shared with a neighbouring stretch stays put; loose ends may slide onto the road.
+    const holdStart = pts[0].typed || a > 0, holdEnd = pts.at(-1).typed || b < this.points.length - 1;
+    let r = null, failed = false;
+    try { for (const w of [wide, wide * 2, wide * 4]) if ((r = await snap(shape, { mpp, wide: w, holdStart, holdEnd }))) { wide = w; break; } } catch (e) { console.error(e); failed = true; }
+    if (r && r.z < 13) r.line = await polish(r.line, r.z);
+    if (!legs.every((l) => l.job === job && this.legs.includes(l))) return;
+    if (!r && legs.length === 1) {
+      // The road outlines didn't load or nothing fits; ask the route service before giving up.
+      try { const d = await drive([shape[0], shape.at(-1)]); if (d && lineLength(d.line) < long * 1.6 && Math.max(...d.off) < Math.max(400, long * 0.1)) r = d; } catch { failed = true; }
+      if (legs[0].job !== job) return;
+    }
+    for (const l of legs) l.busy = false;
+    if (r) {
+      const cuts = [0];
+      for (const p of pts.slice(1, -1)) { let k = cuts.at(-1), bd = Infinity; for (let i = k; i < r.line.length; i++) { const d = dist(pos(p), r.line[i]); if (d < bd) { bd = d; k = i; } } cuts.push(k); }
+      cuts.push(r.line.length - 1);
+      legs.forEach((l, k) => { const part = r.line.slice(cuts[k], cuts[k + 1] + 1); Object.assign(l, { kind: 'road', fit: true, wide, line: part.length > 1 ? part : [r.line[cuts[k]], r.line[cuts[k + 1]]] }); });
+      pts.forEach((p, k) => { if (p.typed || (k === 0 && holdStart) || (k === pts.length - 1 && holdEnd)) return; p.raw ||= [p.lng, p.lat]; [p.lng, p.lat] = r.line[cuts[k]]; });
+    } else {
+      for (const l of legs) if (l.sketch || !(l.line?.length > 2)) { l.kind = 'line'; delete l.fit; if (l.sketch) l.line = l.sketch; }
+      this.say(failed ? 'The road map didn’t load, so I kept your drawing. Try Snap to roads again.' : 'There are no roads near that line, so I kept your drawing.');
     }
     this.changed();
   }
@@ -144,6 +211,18 @@ export class Trip extends EventTarget {
       return cum[best];
     });
   }
+}
+// Wide views use a simplified road map. Ask the route service for the full detail along the same roads.
+async function polish(line, z) {
+  const long = lineLength(line), n = Math.min(14, Math.max(4, Math.round(long / 4000)));
+  try {
+    const { pts } = resample(line, n), r = await drive(pts);
+    if (!r) return line;
+    const full = unspur(r.line, r.snapped.slice(1, -1)), ratio = lineLength(full) / long, room = Math.max(60, 4e7 / 2 ** z / 400);
+    const { pts: check } = resample(full, 80);
+    const off = check.map((p) => Math.min(...line.map((q) => dist(p, q)))).sort((a, b) => a - b);
+    return ratio > 0.94 && ratio < 1.09 && off[72] < room * 3 ? full : line;
+  } catch { return line; }
 }
 function tidy(stroke) {
   const n = Math.min(400, Math.max(12, stroke.length)), { pts } = resample(stroke, n), s = n / 90;

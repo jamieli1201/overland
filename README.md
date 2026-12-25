@@ -8,7 +8,7 @@ So this does it for you. You put in the stops, it finds the road, and it plans t
 
 Download `dist/index.html` and open it in Chrome. There's nothing to install and no account.
 
-1. **Put in the route.** Type the stops, click them on the map, or hold and drag to draw the route. You can grab the line and pull it if you took a different road.
+1. **Put in the route.** Type the stops, click them on the map, or hold and drag to draw the route. You don't have to draw carefully. It reads the real road outlines around your drawing and finds the drive that fits the whole shape. If a line isn't on the road yet, press **Snap to roads**. You can also grab the line and pull it if you took a different road.
 2. **Press Preview.** Pick the length, the camera and the line color.
 3. **Press Export.** You get two choices.
 
@@ -24,10 +24,10 @@ Google's video only shows the map. When you drop it back in, Overland adds the r
 ## Good to know
 
 - **It needs the internet.** The maps, roads and terrain all load while you use it.
-- **The route is only as good as the map.** It follows OpenStreetMap roads. If a road isn't there, turn off *Follow roads* and draw it.
+- **The route is only as good as the map.** It follows OpenStreetMap roads. If a road isn't there, turn off *Follow roads* and draw it. If it picks the wrong one, press *Snap to roads* again for a looser match, or pull the line over.
 - **Earth Studio needs access.** It only runs in Chrome, and the first time you have to ask Google for access with a short form. The finished video doesn't need any of that.
 - **Keep the credits.** Google asks for its credit to stay on screen in published videos. The satellite pictures in the finished video are free for non-commercial use, and the credit is already in the corner.
-- **Shortcuts.** `C` click, `D` draw, `Ctrl/⌘ Z` undo, `Space` play.
+- **Shortcuts.** `C` click, `D` draw, `S` snap to roads, `Ctrl/⌘ Z` undo, `Space` play.
 - **Your route stays on your computer.** It's saved in your browser. Only the map requests go out.
 
 ## Build it yourself
